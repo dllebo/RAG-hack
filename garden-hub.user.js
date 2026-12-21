@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
-// @version      0.6.0
+// @version      0.6.1
 // @downloadURL  https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @updateURL    https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @description  Shows a single movable Garden Hub panel only inside the actual Rob a Garden game document.
@@ -19,14 +19,26 @@
 (() => {
   "use strict";
 
-  if (window.__GARDEN_HUB_050__) return;
-  const previousRoot = document.getElementById("garden-hub-root-030");
-  const currentRoot = document.getElementById("garden-hub-root-050");
-  if (previousRoot) previousRoot.remove();
-  if (currentRoot) currentRoot.remove();
-  window.__GARDEN_HUB_050__ = true;
-
   const hostName = location.hostname;
+  const isActualGameDocument = hostName === "rob-a-garden.game-files.crazygames.com";
+
+  // Remove legacy overlays from earlier builds, including if an old installed
+  // copy injects after this one. On the real game document keep only this build.
+  const cleanupLegacyOverlays = () => {
+    const ids = isActualGameDocument
+      ? ["garden-hub-root-030", "garden-hub-root-050"]
+      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060"];
+    for (const id of ids) document.getElementById(id)?.remove();
+  };
+  cleanupLegacyOverlays();
+
+  if (window.__GARDEN_HUB_060__) return;
+  window.__GARDEN_HUB_060__ = true;
+
+  const cleanupObserver = new MutationObserver(cleanupLegacyOverlays);
+  cleanupObserver.observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("pagehide", () => cleanupObserver.disconnect(), { once: true });
+
   const isCrazyGamesHost =
     hostName === "crazygames.com" || hostName.endsWith(".crazygames.com");
   if (!isCrazyGamesHost) return;
@@ -35,7 +47,6 @@
     (hostName === "crazygames.com" || hostName === "www.crazygames.com") &&
     /^\/game\/rob-a-garden\/?$/.test(location.pathname);
 
-  const isActualGameDocument = hostName === "rob-a-garden.game-files.crazygames.com";
   if (!isActualGameDocument) return;
 
   const waitForBody = callback => {
@@ -50,7 +61,7 @@
 
   const makeHost = () => {
     const host = document.createElement("div");
-    host.id = "garden-hub-root-050";
+    host.id = "garden-hub-root-060";
     host.style.cssText =
       "position:fixed;inset:0;z-index:2147483647;pointer-events:none;";
     document.documentElement.appendChild(host);
@@ -168,7 +179,7 @@
         } catch { return "(unreadable script URL)"; }
       });
     return {
-      toolVersion: "0.6.0",
+      toolVersion: "0.6.1",
       pageTitle: document.title || "(empty)",
       origin: location.origin,
       path: location.pathname,
@@ -207,7 +218,7 @@
   };
 
   waitForBody(() => {
-    if (document.getElementById("garden-hub-root-050")) return;
+    if (document.getElementById("garden-hub-root-060")) return;
     const { shadow } = makeHost();
 
 
@@ -221,7 +232,7 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="head" id="gh-drag">
-        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>CLIENT PROBE · 0.6.0</small></span></div>
+        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>CLIENT PROBE · 0.6.1</small></span></div>
         <button id="gh-close" aria-label="Закрыть панель">×</button>
       </header>
       <div class="body">
