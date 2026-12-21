@@ -12,7 +12,7 @@ The approach is based on the publicly documented CrazyGames Sitelock model and t
 
 The userscript currently provides:
 - A launcher card on the Rob a Garden landing page.
-- A button that opens the official game iframe URL, after checking that it remains on an HTTPS CrazyGames hostname.
+- A launcher reminder that keeps the official CrazyGames launch flow intact and checks for the embedded game frame.
 - A draggable, bottom-left Garden Hub panel in matching CrazyGames game documents.
 - Safe, user-triggered diagnostics: document origin/path, whether the script is in the top page or a frame, canvas count and dimensions, iframe count, script-tag count, and whether common globals are exposed.
 - A copy-diagnostics button. It does not collect passwords, account tokens, cookies, or full URLs containing query strings.
@@ -25,7 +25,7 @@ The userscript currently provides:
 2. Install Violentmonkey from Mozilla Add-ons: https://addons.mozilla.org/ru/android/addon/violentmonkey/
 3. Return to this site and open `garden-hub.user.js`. Confirm the installation prompt in Violentmonkey.
 4. Open Rob a Garden on CrazyGames and press Play Now.
-5. The userscript launcher appears on the CrazyGames page. Press **Открыть игровой клиент**. The official game frame opens on a CrazyGames hostname; the HUB toggle should appear at the bottom-left if the userscript runs in that document.
+5. Press **Play Now** and keep the game on the original CrazyGames page. Do not open the internal game-files URL separately: it may be missing the launch parameters supplied by the parent page. If Violentmonkey executes userscripts in frames, the HUB toggle should appear inside the embedded game document.
 
 Chrome for Android does not support ordinary desktop Chrome extensions. Firefox for Android supports Violentmonkey and other userscript managers.
 
