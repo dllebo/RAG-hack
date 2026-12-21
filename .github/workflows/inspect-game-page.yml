@@ -1,0 +1,37 @@
+name: Inspect Rob a Garden page
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "index.html"
+      - "tools/inspect_crazygames.py"
+      - ".github/workflows/inspect-game-page.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install browser automation
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Fetch public page and inspect HTML
+        env:
+          GAME_URL: https://www.crazygames.com/game/rob-a-garden
+        run: python tools/inspect_crazygames.py
+      - name: Upload inspection results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rob-a-garden-html-inspection
+          path: inspection-output/
+          if-no-files-found: error
+          retention-days: 7
