@@ -420,6 +420,8 @@
             const before = sourceForContext.slice(Math.max(0, position - 260), position);
             const after = sourceForContext.slice(position, Math.min(sourceForContext.length, position + 360));
             const neighborhood = before + after;
+            if (/\b(token|authorization|cookie|session|password|credential|websocket|socket|headers?)\b/i.test(neighborhood) ||
+                /\bfetch\s*\(/i.test(neighborhood)) continue;
             let score = 0;
             if (/\b(class|function)\b/.test(neighborhood)) score += 2;
             if (/\b(this|prototype)\s*\./.test(neighborhood)) score += 2;
