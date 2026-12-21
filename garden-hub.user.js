@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
-// @version      0.7.0
+// @version      0.8.0
 // @downloadURL  https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @updateURL    https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @description  Shows a single movable Garden Hub panel only inside the actual Rob a Garden game document.
@@ -26,14 +26,14 @@
   // copy injects after this one. On the real game document keep only this build.
   const cleanupLegacyOverlays = () => {
     const ids = isActualGameDocument
-      ? ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060"]
-      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-070"];
+      ? ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060", "garden-hub-root-070"]
+      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-080"];
     for (const id of ids) document.getElementById(id)?.remove();
   };
   cleanupLegacyOverlays();
 
-  if (window.__GARDEN_HUB_070__) return;
-  window.__GARDEN_HUB_070__ = true;
+  if (window.__GARDEN_HUB_080__) return;
+  window.__GARDEN_HUB_080__ = true;
 
   const cleanupObserver = new MutationObserver(cleanupLegacyOverlays);
   cleanupObserver.observe(document.documentElement, { childList: true, subtree: true });
@@ -61,7 +61,7 @@
 
   const makeHost = () => {
     const host = document.createElement("div");
-    host.id = "garden-hub-root-070";
+    host.id = "garden-hub-root-080";
     host.style.cssText =
       "position:fixed;inset:0;z-index:2147483647;pointer-events:none;";
     document.documentElement.appendChild(host);
@@ -179,7 +179,7 @@
         } catch { return "(unreadable script URL)"; }
       });
     return {
-      toolVersion: "0.7.0",
+      toolVersion: "0.8.0",
       pageTitle: document.title || "(empty)",
       origin: location.origin,
       path: location.pathname,
@@ -242,7 +242,7 @@
     });
 
     const report = {
-      analyzerVersion: "0.7.0",
+      analyzerVersion: "0.8.0",
       mode: "read-only static analysis of same-origin public game scripts",
       document: {
         origin: location.origin,
@@ -400,6 +400,50 @@
           : "minified/public bundle text";
         result.keywordCounts = countGroupMatches(combined);
         result.relevantIdentifiers = collectNames(analysisSources);
+
+        // Bounded lexical context around high-signal identifiers.
+        // This reads the public source as text and never evaluates/invokes it.
+        const focusSymbols = [
+          "playerSpeed", "maxMoveSpeed", "jumpSpeed", "stealRange", "autoStealTime",
+          "keepSeedGap", "keepSeedRarity", "growAllPrice", "getController",
+          "setItem", "removeItem", "cash", "inventory", "backpack", "seeds",
+          "plant", "steal", "sell", "garden", "collect", "pets"
+        ];
+        const sourceForContext = analysisSources.join("\n");
+        result.symbolContexts = [];
+        for (const symbol of focusSymbols) {
+          const regex = new RegExp("(?<![\\w$])" + symbol + "(?![\\w$])", "g");
+          const candidatesForSymbol = [];
+          let hit;
+          while ((hit = regex.exec(sourceForContext)) !== null) {
+            const position = hit.index;
+            const before = sourceForContext.slice(Math.max(0, position - 260), position);
+            const after = sourceForContext.slice(position, Math.min(sourceForContext.length, position + 360));
+            const neighborhood = before + after;
+            let score = 0;
+            if (/\b(class|function)\b/.test(neighborhood)) score += 2;
+            if (/\b(this|prototype)\s*\./.test(neighborhood)) score += 2;
+            if (/\s*(=|:|\()/.test(after.slice(symbol.length, symbol.length + 12))) score += 1;
+            if (/\b(if|return|new)\b/.test(before.slice(-100))) score += 1;
+            if (/\b(mesh|material|shader|texture|renderer|camera)\b/i.test(neighborhood)) score -= 2;
+            const line = sourceForContext.slice(0, position).split(/\r\n|\r|\n/).length;
+            const snippet = neighborhood.replace(/\s+/g, " ").trim().slice(0, 620);
+            if (!candidatesForSymbol.some(item => Math.abs(item.offset - position) < 280)) {
+              candidatesForSymbol.push({ line, offset: position, score, snippet });
+            }
+            if (candidatesForSymbol.length >= 24) break;
+          }
+          candidatesForSymbol.sort((a, b) => b.score - a.score);
+          if (candidatesForSymbol.length) {
+            result.symbolContexts.push({
+              symbol,
+              totalContextsFound: candidatesForSymbol.length,
+              contexts: candidatesForSymbol.slice(0, 2).map(({ line, score, snippet }) => ({
+                line, score, snippet
+              }))
+            });
+          }
+        }
         result.analysisCharacters = combined.length;
         report.results.push(result);
       } catch (error) {
@@ -420,7 +464,7 @@
 
 
   waitForBody(() => {
-    if (document.getElementById("garden-hub-root-070")) return;
+    if (document.getElementById("garden-hub-root-080")) return;
     const { shadow } = makeHost();
 
 
@@ -434,7 +478,7 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="head" id="gh-drag">
-        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>READ-ONLY CODE ANALYZER · 0.7.0</small></span></div>
+        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>READ-ONLY CODE ANALYZER · 0.8.0</small></span></div>
         <button id="gh-close" aria-label="Закрыть панель">×</button>
       </header>
       <div class="body">
@@ -500,7 +544,7 @@
         }
       } catch (error) {
         lastCodeAnalysis = JSON.stringify({
-          analyzerVersion: "0.7.0",
+          analyzerVersion: "0.8.0",
           error: String(error && error.message ? error.message : error)
         }, null, 2);
         title.textContent = "Ошибка анализатора";
