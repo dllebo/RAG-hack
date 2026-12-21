@@ -32,5 +32,5 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden)show(
 window.addEventListener("resize",()=>{if(panel.hidden)return;const r=panel.getBoundingClientRect();panel.style.left=clamp(r.left,6,innerWidth-r.width-6)+"px";panel.style.top=clamp(r.top,6,innerHeight-r.height-6)+"px";panel.style.right="auto";panel.style.bottom="auto"});
 requestAnimationFrame(restore);paint();
 $("gameFrame").addEventListener("load",()=>{});
-$("frameOverlay").classList.add("show");setTimeout(()=>$("frameOverlay").classList.remove("show"),6000);
+$("frameOverlay").classList.add("show");$("hideFrameNotice").addEventListener("click",()=> $("frameOverlay").classList.remove("show"));
 })();
