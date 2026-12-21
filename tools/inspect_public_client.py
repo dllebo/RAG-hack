@@ -97,6 +97,37 @@ with sync_playwright() as p:
                   const names = Object.getOwnPropertyNames(window)
                     .filter(name => /game|client|scene|player|world|render|engine|three|net|socket|network|state|store|app|crazy|sdk/i.test(name))
                     .slice(0, 120);
+                  // Inspect names and value types only. Do not invoke methods or getters,
+                  // and do not read game-state values.
+                  const summarizeObject = (value) => {
+                    if (value === null || (typeof value !== 'object' && typeof value !== 'function')) {
+                      return { type: typeof value };
+                    }
+                    const keys = Object.getOwnPropertyNames(value).slice(0, 100);
+                    const properties = keys.map(key => {
+                      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+                      if (!descriptor) return { name: key, kind: 'unknown' };
+                      if (!Object.prototype.hasOwnProperty.call(descriptor, 'value')) {
+                        return { name: key, kind: 'accessor (not called)' };
+                      }
+                      const item = descriptor.value;
+                      return {
+                        name: key,
+                        kind: item === null ? 'null' : typeof item,
+                        functionName: typeof item === 'function' ? (item.name || '(anonymous)') : undefined
+                      };
+                    });
+                    const prototype = Object.getPrototypeOf(value);
+                    const prototypeKeys = prototype
+                      ? Object.getOwnPropertyNames(prototype).filter(key => key !== 'constructor').slice(0, 80)
+                      : [];
+                    return {
+                      type: typeof value,
+                      ownPropertyNames: keys,
+                      propertyTypes: properties,
+                      prototypePropertyNames: prototypeKeys
+                    };
+                  };
                   return {
                     title: document.title || '',
                     readyState: document.readyState,
@@ -112,12 +143,18 @@ with sync_playwright() as p:
                     matchingWindowPropertyNames: names,
                     knownGlobals: {
                       THREE: typeof window.THREE,
+                      __THREE__: typeof window.__THREE__,
                       CrazyGames: typeof window.CrazyGames,
                       game: typeof window.game,
                       app: typeof window.app,
                       scene: typeof window.scene,
                       player: typeof window.player,
                       renderer: typeof window.renderer
+                    },
+                    globalObjectSummaries: {
+                      game: summarizeObject(window.game),
+                      CrazyGames: summarizeObject(window.CrazyGames),
+                      __THREE__: summarizeObject(window.__THREE__)
                     }
                   };
                 }""")
