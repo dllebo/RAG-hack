@@ -10,12 +10,13 @@ The Hub panel is created only in `rob-a-garden.game-files.crazygames.com`, the n
 
 The connector does not disable Sitelock, rewrite security headers, proxy game assets, or bypass server checks.
 
-## Current connector status (0.8.0)
+## Current connector status (0.9.0)
 
 The userscript currently provides:
 - A single compact **G HUB** toggle inside the actual game document; no launcher or intermediate-frame buttons. Legacy overlays from earlier builds are actively removed.
 - A read-only **Анализировать JS игры** action that fetches only the same-origin public game bundle with credentials omitted, scans names and symbol patterns, and optionally reads a same-origin source map.
 - Bounded source-context excerpts with line numbers for selected high-signal identifiers such as movement, plants, inventory, and economy fields.
+- A guarded local speed-config test: it is enabled only if the page exposes a writable `window.H` object with numeric `playerSpeed`, `maxMoveSpeed`, and `homeMaxSpeed` properties; it changes only those in-memory client config fields and provides a restore button.
 - Explicit matching for `rob-a-garden.game-files.crazygames.com` and page-context injection for client inspection.
 - A movable panel when the script is actually running inside a matching game document.
 - Safe, user-triggered diagnostics for canvas size, script resource paths, CrazyGames SDK presence, and types of selected public globals.
@@ -37,7 +38,7 @@ Chrome for Android does not support ordinary desktop Chrome extensions. Firefox 
 
 ## Testing and next step
 
-Open the in-game panel, press **Анализировать JS игры**, then press **Скопировать анализ** and paste the resulting JSON report into the chat. Version 0.8.0 includes `symbolContexts` excerpts to distinguish real game references from generic library keywords. The analyzer reads only public same-origin JavaScript and an optional same-origin source map, without executing the source or reading game account/session data.
+Open the in-game panel, press **Анализировать JS игры**, then press **Скопировать анализ** and paste the resulting JSON report into the chat. Version 0.9.0 includes `symbolContexts` excerpts to distinguish real game references from generic library keywords. The analyzer reads only public same-origin JavaScript and an optional same-origin source map, without executing the source or reading game account/session data.
 
 Game-state experiments must stay within the developer-authorized, IP-restricted test server and the two test accounts. Do not use this connector to interfere with public sessions or other players. Server-authoritative values cannot be made persistent by changing only the browser display.
 
