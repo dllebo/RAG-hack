@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
-// @version      0.3.0
-// @description  Adds a movable diagnostics panel to the official Rob a Garden game page.
+// @version      0.4.0
+// @description  Adds a movable client-capability probe to the official Rob a Garden game page.
 // @author       Garden Hub
 // @match        https://crazygames.com/game/rob-a-garden*
 // @match        https://www.crazygames.com/game/rob-a-garden*
@@ -122,15 +122,35 @@
   };
 
   const collectDiagnostics = () => {
-    const canvases = Array.from(document.querySelectorAll("canvas")).map((canvas, index) => ({
-      index: index + 1,
-      width: canvas.width,
-      height: canvas.height,
-      clientWidth: Math.round(canvas.getBoundingClientRect().width),
-      clientHeight: Math.round(canvas.getBoundingClientRect().height)
-    }));
+    const canvases = Array.from(document.querySelectorAll("canvas")).map((canvas, index) => {
+      let webgl = false;
+      try {
+        webgl = !!(canvas.getContext("webgl2") || canvas.getContext("webgl") || canvas.getContext("experimental-webgl"));
+      } catch {}
+      return {
+        index: index + 1,
+        width: canvas.width,
+        height: canvas.height,
+        clientWidth: Math.round(canvas.getBoundingClientRect().width),
+        clientHeight: Math.round(canvas.getBoundingClientRect().height),
+        webgl
+      };
+    });
+    const interestingGlobalNames = Object.keys(window)
+      .filter(name => /game|player|world|scene|plant|seed|garden|inventory|network|socket|three|state|config|save|character/i.test(name))
+      .slice(0, 100)
+      .map(name => ({ name, type: typeof window[name] }));
+    const scriptResources = Array.from(document.scripts)
+      .map(script => script.src)
+      .filter(Boolean)
+      .map(src => {
+        try {
+          const url = new URL(src, location.href);
+          return url.origin + url.pathname;
+        } catch { return "(unreadable script URL)"; }
+      });
     return {
-      toolVersion: "0.3.0",
+      toolVersion: "0.4.0",
       pageTitle: document.title || "(empty)",
       origin: location.origin,
       path: location.pathname,
@@ -139,6 +159,8 @@
       canvases,
       iframeCount: document.querySelectorAll("iframe").length,
       scriptTagCount: document.scripts.length,
+      scriptResources,
+      interestingGlobalNames,
       threeGlobalExposed: typeof window.THREE !== "undefined",
       crazyGamesSdkExposed: typeof window.CrazyGames !== "undefined"
     };
@@ -210,13 +232,13 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="head" id="gh-drag">
-        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>GAME CONNECTOR · 0.3.0</small></span></div>
+        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>CLIENT PROBE · 0.4.0</small></span></div>
         <button id="gh-close" aria-label="Закрыть панель">×</button>
       </header>
       <div class="body">
         <div class="eyebrow">CLIENT DIAGNOSTICS</div>
         <h3>Garden Hub подключён к документу</h3>
-        <div class="status"><strong id="gh-status-title">Проверка игрового контекста…</strong><span id="gh-status-text">Собираются только безопасные сведения о странице и canvas.</span></div>
+        <div class="status"><strong id="gh-status-title">Проверка игрового контекста…</strong><span id="gh-status-text">Проверяются canvas, загруженные скрипты и имена открытых игровых интерфейсов.</span></div>
         <p>Если canvas пока не найден, это может быть служебный документ загрузчика, а не сам игровой рендер. Не открывай iframe вручную: оставь игру на исходной странице CrazyGames. Эта сборка пока только диагностирует документ и не меняет игровые значения.</p>
         <div class="actions">
           <button id="gh-copy">Скопировать диагностику</button>
@@ -240,10 +262,10 @@
       const data = collectDiagnostics();
       const found = data.canvasCount > 0;
       panel.querySelector("#gh-status-title").textContent =
-        found ? "Canvas найден — подключение активно" : "Панель внедрена; canvas пока не найден";
+        found ? "Canvas найден — подключение активно" : "Панель подключена; игровой рендер не найден";
       panel.querySelector("#gh-status-text").textContent = found
         ? data.canvasCount + " canvas · " + data.frameContext + " · " + location.host
-        : "Обнови проверку после полной загрузки игрового экрана.";
+        : "Открой игру и нажми «Скопировать диагностику» после загрузки.";
     }
     panel.querySelector("#gh-refresh").addEventListener("click", refresh);
     panel.querySelector("#gh-copy").addEventListener("click", async event => {
