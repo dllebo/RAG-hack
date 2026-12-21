@@ -10,7 +10,7 @@ The Hub panel is created only in `rob-a-garden.game-files.crazygames.com`, the n
 
 The connector does not disable Sitelock, rewrite security headers, proxy game assets, or bypass server checks.
 
-## Current connector status (1.0.0)
+## Current connector status (1.0.1)
 
 The userscript currently provides:
 - A single compact **G HUB** toggle inside the actual game document; no launcher or intermediate-frame buttons. Legacy overlays from earlier builds are actively removed.
@@ -39,7 +39,7 @@ Chrome for Android does not support ordinary desktop Chrome extensions. Firefox 
 
 ## Testing and next step
 
-Open the in-game panel, press **Анализировать JS игры**, then press **Скопировать анализ** and paste the resulting JSON report into the chat. Version 1.0.0 includes `symbolContexts` excerpts to distinguish real game references from generic library keywords. The analyzer reads only public same-origin JavaScript and an optional same-origin source map, without executing the source or reading game account/session data.
+Open the in-game panel, press **Анализировать JS игры**, then press **Скопировать анализ** and paste the resulting JSON report into the chat. Version 1.0.1 includes `symbolContexts` excerpts to distinguish real game references from generic library keywords. The analyzer reads only public same-origin JavaScript and an optional same-origin source map, without executing the source or reading game account/session data.
 
 Game-state experiments must stay within the developer-authorized, IP-restricted test server and the two test accounts. Do not use this connector to interfere with public sessions or other players. Server-authoritative values cannot be made persistent by changing only the browser display.
 
