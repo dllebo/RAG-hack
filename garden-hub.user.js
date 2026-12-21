@@ -20,8 +20,10 @@
   "use strict";
 
   if (window.__GARDEN_HUB_050__) return;
-  const previousRoot = document.getElementById("garden-hub-root-050");
+  const previousRoot = document.getElementById("garden-hub-root-030");
+  const currentRoot = document.getElementById("garden-hub-root-050");
   if (previousRoot) previousRoot.remove();
+  if (currentRoot) currentRoot.remove();
   window.__GARDEN_HUB_050__ = true;
 
   const hostName = location.hostname;
