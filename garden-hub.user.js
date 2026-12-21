@@ -169,42 +169,30 @@
       launcher.className = "launcher";
       launcher.innerHTML = `
         <div class="eyebrow">GARDEN HUB · CONNECTOR</div>
-        <h3>Подключить панель к игре</h3>
-        <p class="sub">Сначала загрузи игру на CrazyGames, затем нажми кнопку. Откроется официальный игровой кадр на домене CrazyGames — там появится панель Hub.</p>
-        <button id="gh-open-client">Открыть игровой клиент</button>
-        <p class="sub" id="gh-launch-status">Ожидание игрового кадра…</p>
+        <h3>Подключение к игровой сессии</h3>
+        <p class="sub">Не открывай внутренний URL game-files отдельно: он может потерять параметры запуска CrazyGames. Оставь игру на этой странице, нажми Play Now и дождись загрузки. HUB появится внутри игрового кадра, если браузерный менеджер скриптов запускает userscript во фреймах.</p>
+        <button id="gh-check-frame">Проверить игровой кадр</button>
+        <p class="sub" id="gh-launch-status">Ожидание запуска игры…</p>
       `;
       shadow.appendChild(launcher);
       const status = launcher.querySelector("#gh-launch-status");
-      const button = launcher.querySelector("#gh-open-client");
-
-      const getGameFrame = () => document.querySelector("#game-iframe");
       const update = () => {
-        const frame = getGameFrame();
-        if (frame && frame.src && frame.src !== "about:blank") {
-          status.textContent = "Игровой кадр найден. Можно открыть его отдельно.";
+        const frames = Array.from(document.querySelectorAll("iframe"));
+        const frame = frames.find(item => {
+          try {
+            const url = new URL(item.src || item.getAttribute("src") || "", location.href);
+            return /crazygames\.com$/i.test(url.hostname);
+          } catch { return false; }
+        });
+        if (frame) {
+          let host = "игровой кадр найден";
+          try { host = new URL(frame.src, location.href).hostname; } catch {}
+          status.textContent = "Игровой кадр найден (" + host + "). Не открывай его отдельно — дождись, пока игра запустится здесь.";
         } else {
-          status.textContent = "Нажми Play Now и дождись появления игрового кадра.";
+          status.textContent = "Нажми Play Now и дождись, пока CrazyGames создаст игровой кадр.";
         }
       };
-      button.addEventListener("click", () => {
-        const frame = getGameFrame();
-        if (!frame || !frame.src || frame.src === "about:blank") {
-          status.textContent = "Сначала нажми Play Now и дождись загрузки игры.";
-          return;
-        }
-        try {
-          const target = new URL(frame.src, location.href);
-          const allowed =
-            target.protocol === "https:" &&
-            (target.hostname === "crazygames.com" ||
-              target.hostname.endsWith(".crazygames.com"));
-          if (!allowed) throw new Error("Unexpected game-frame host.");
-          location.assign(target.href);
-        } catch (error) {
-          status.textContent = "Не удалось открыть официальный игровой кадр: " + error.message;
-        }
-      });
+      launcher.querySelector("#gh-check-frame").addEventListener("click", update);
       update();
       new MutationObserver(update).observe(document.documentElement, {
         childList: true, subtree: true, attributes: true
@@ -227,9 +215,9 @@
       </header>
       <div class="body">
         <div class="eyebrow">CLIENT DIAGNOSTICS</div>
-        <h3>Игровая страница найдена</h3>
+        <h3>Garden Hub подключён к документу</h3>
         <div class="status"><strong id="gh-status-title">Проверка игрового контекста…</strong><span id="gh-status-text">Собираются только безопасные сведения о странице и canvas.</span></div>
-        <p>Пока это подключающий слой: он показывает, что userscript попал в нужный документ. Игровые значения и сетевые команды ещё не меняются.</p>
+        <p>Если canvas пока не найден, это может быть служебный документ загрузчика, а не сам игровой рендер. Не открывай iframe вручную: оставь игру на исходной странице CrazyGames. Эта сборка пока только диагностирует документ и не меняет игровые значения.</p>
         <div class="actions">
           <button id="gh-copy">Скопировать диагностику</button>
           <button class="muted" id="gh-refresh">Обновить</button>
@@ -300,5 +288,7 @@
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     refresh();
+    const scanTimer = setInterval(() => { if (!panel.hidden) refresh(); }, 1200);
+    window.addEventListener("pagehide", () => clearInterval(scanTimer), { once: true });
   });
 })();
