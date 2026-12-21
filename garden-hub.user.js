@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
-// @version      0.8.0
+// @version      0.9.0
 // @downloadURL  https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @updateURL    https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @description  Shows a single movable Garden Hub panel only inside the actual Rob a Garden game document.
@@ -26,14 +26,14 @@
   // copy injects after this one. On the real game document keep only this build.
   const cleanupLegacyOverlays = () => {
     const ids = isActualGameDocument
-      ? ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060", "garden-hub-root-070"]
-      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-080"];
+      ? ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060", "garden-hub-root-070", "garden-hub-root-080"]
+      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-090"];
     for (const id of ids) document.getElementById(id)?.remove();
   };
   cleanupLegacyOverlays();
 
-  if (window.__GARDEN_HUB_080__) return;
-  window.__GARDEN_HUB_080__ = true;
+  if (window.__GARDEN_HUB_090__) return;
+  window.__GARDEN_HUB_090__ = true;
 
   const cleanupObserver = new MutationObserver(cleanupLegacyOverlays);
   cleanupObserver.observe(document.documentElement, { childList: true, subtree: true });
@@ -61,7 +61,7 @@
 
   const makeHost = () => {
     const host = document.createElement("div");
-    host.id = "garden-hub-root-080";
+    host.id = "garden-hub-root-090";
     host.style.cssText =
       "position:fixed;inset:0;z-index:2147483647;pointer-events:none;";
     document.documentElement.appendChild(host);
@@ -123,6 +123,19 @@
       .status span { display:block;margin-top:3px;color:#ac9db8;font-size:10px; }
       .actions { display:flex;gap:7px;flex-wrap:wrap;margin-top:11px; }
       .muted { border-color:#493958;background:#17111f;color:#c6b6d2; }
+      .speed-card {
+        margin-top:12px;padding:11px;border:1px solid #493257;
+        border-radius:10px;background:#1a1123;
+      }
+      .speed-title { color:#e3c9f8;font-size:11px;font-weight:800; }
+      .speed-row { display:flex;gap:7px;align-items:center;margin-top:8px; }
+      .speed-input {
+        width:100%;min-width:0;padding:9px;border:1px solid #654477;
+        border-radius:8px;background:#100b17;color:#fff;font:700 14px system-ui;
+      }
+      .speed-row button { white-space:nowrap; }
+      .speed-note { margin-top:7px;color:#ac9db8;font-size:10px; }
+      button:disabled { opacity:.45;cursor:not-allowed; }
       .foot { padding:9px 13px;border-top:1px solid #30213b;color:#8f809b;font-size:9px; }
       .launch-toggle {
         pointer-events:auto; position:fixed; left:14px; bottom:14px;
@@ -179,7 +192,7 @@
         } catch { return "(unreadable script URL)"; }
       });
     return {
-      toolVersion: "0.8.0",
+      toolVersion: "0.9.0",
       pageTitle: document.title || "(empty)",
       origin: location.origin,
       path: location.pathname,
@@ -242,7 +255,7 @@
     });
 
     const report = {
-      analyzerVersion: "0.8.0",
+      analyzerVersion: "0.9.0",
       mode: "read-only static analysis of same-origin public game scripts",
       document: {
         origin: location.origin,
@@ -466,7 +479,7 @@
 
 
   waitForBody(() => {
-    if (document.getElementById("garden-hub-root-080")) return;
+    if (document.getElementById("garden-hub-root-090")) return;
     const { shadow } = makeHost();
 
 
@@ -480,14 +493,25 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="head" id="gh-drag">
-        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>READ-ONLY CODE ANALYZER · 0.8.0</small></span></div>
+        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>READ-ONLY CODE ANALYZER · 0.9.0</small></span></div>
         <button id="gh-close" aria-label="Закрыть панель">×</button>
       </header>
       <div class="body">
         <div class="eyebrow">CLIENT DIAGNOSTICS</div>
         <h3>Garden Hub в игровом кадре</h3>
-        <div class="status"><strong id="gh-status-title">Проверка игрового контекста…</strong><span id="gh-status-text">Можно просканировать загруженный игровой JavaScript без выполнения или изменения его кода.</span></div>
-        <p>Если canvas пока не найден, это может быть служебный документ загрузчика, а не сам игровой рендер. Не открывай iframe вручную: оставь игру на исходной странице CrazyGames. Анализатор читает только публичный JS-бандл с того же игрового домена. Он не меняет игровой процесс и не читает данные аккаунта.</p>
+        <div class="status"><strong id="gh-status-title">Проверка игрового контекста…</strong><span id="gh-status-text">Проверяется доступность локальной конфигурации скорости.</span></div>
+        <section class="speed-card">
+          <div class="speed-title">LOCAL SPEED TEST</div>
+          <div class="speed-row">
+            <input id="gh-speed-value" class="speed-input" type="number" inputmode="decimal" min="1" max="200" step="1" value="15" aria-label="Базовая скорость">
+            <button id="gh-speed-apply" disabled>Применить</button>
+          </div>
+          <div class="speed-row">
+            <button id="gh-speed-restore" class="muted" disabled>Вернуть исходное</button>
+          </div>
+          <div id="gh-speed-status" class="speed-note">Проверяю, доступна ли конфигурация H.playerSpeed…</div>
+        </section>
+        <p>Это локальный тест клиента. Он не меняет сохранение или серверные данные. Если конфигурация игры скрыта внутри модуля, кнопки останутся отключёнными — тогда потребуется другой способ интеграции.</p>
         <div class="actions">
           <button id="gh-analyze">Анализировать JS игры</button>
           <button class="muted" id="gh-copy-analysis" disabled>Скопировать анализ</button>
@@ -511,6 +535,7 @@
     function refresh() {
       const data = collectDiagnostics();
       const found = data.canvasCount > 0;
+      updateSpeedAvailability();
       panel.querySelector("#gh-status-title").textContent =
         found ? "Игровой canvas найден" : "Игровой canvas пока не найден";
       panel.querySelector("#gh-status-text").textContent = found
@@ -546,7 +571,7 @@
         }
       } catch (error) {
         lastCodeAnalysis = JSON.stringify({
-          analyzerVersion: "0.8.0",
+          analyzerVersion: "0.9.0",
           error: String(error && error.message ? error.message : error)
         }, null, 2);
         title.textContent = "Ошибка анализатора";
@@ -568,6 +593,88 @@
       }
       setTimeout(() => { button.textContent = original; }, 1600);
     });
+    const speedInput = panel.querySelector("#gh-speed-value");
+    const speedApply = panel.querySelector("#gh-speed-apply");
+    const speedRestore = panel.querySelector("#gh-speed-restore");
+    const speedStatus = panel.querySelector("#gh-speed-status");
+    let originalSpeedConfig = null;
+
+    function findSpeedConfig() {
+      // Only use a directly exposed plain object. Never crawl arbitrary globals,
+      // invoke accessors, or evaluate/instrument downloaded game code.
+      const descriptor = Object.getOwnPropertyDescriptor(window, "H");
+      if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
+        return { config: null, reason: "H не опубликован как window.H; конфигурация может быть скрыта внутри JS-модуля." };
+      }
+      const config = descriptor.value;
+      if (!config || typeof config !== "object") {
+        return { config: null, reason: "window.H найден, но это не объект конфигурации." };
+      }
+      const keys = ["playerSpeed", "maxMoveSpeed", "homeMaxSpeed"];
+      const values = {};
+      for (const key of keys) {
+        const prop = Object.getOwnPropertyDescriptor(config, key);
+        if (!prop || !Object.prototype.hasOwnProperty.call(prop, "value") || typeof prop.value !== "number") {
+          return { config: null, reason: "В window.H нет доступного числового поля " + key + "." };
+        }
+        values[key] = prop.value;
+      }
+      return { config, values, reason: "Конфигурация скорости доступна локально." };
+    }
+
+    function updateSpeedAvailability() {
+      const result = findSpeedConfig();
+      const available = !!result.config;
+      speedApply.disabled = !available;
+      speedRestore.disabled = !available || !originalSpeedConfig;
+      speedStatus.textContent = result.reason;
+      if (available) {
+        const v = result.values;
+        speedStatus.textContent = "Найдено: playerSpeed=" + v.playerSpeed +
+          ", maxMoveSpeed=" + v.maxMoveSpeed + ", homeMaxSpeed=" + v.homeMaxSpeed +
+          ". Значения применяются только в памяти этой вкладки.";
+        if (!originalSpeedConfig) originalSpeedConfig = { ...v };
+      }
+      return result;
+    }
+
+    speedApply.addEventListener("click", () => {
+      const result = updateSpeedAvailability();
+      if (!result.config) return;
+      const target = Number(speedInput.value);
+      if (!Number.isFinite(target) || target < 1 || target > 200) {
+        speedStatus.textContent = "Введи число от 1 до 200.";
+        return;
+      }
+      try {
+        result.config.playerSpeed = target;
+        result.config.maxMoveSpeed = Math.max(result.values.maxMoveSpeed, target);
+        result.config.homeMaxSpeed = Math.max(result.values.homeMaxSpeed, target);
+        const ok = result.config.playerSpeed === target &&
+          result.config.maxMoveSpeed >= target &&
+          result.config.homeMaxSpeed >= target;
+        if (!ok) throw new Error("Поля конфигурации не приняли новые значения.");
+        speedStatus.textContent = "Локальная конфигурация изменена: базовая скорость " + target +
+          ". Проверяй движение в игре. После перезагрузки исходные значения восстановятся.";
+      } catch (error) {
+        speedStatus.textContent = "Не удалось изменить конфигурацию: " +
+          String(error && error.message ? error.message : error).slice(0, 150);
+      }
+    });
+
+    speedRestore.addEventListener("click", () => {
+      const result = findSpeedConfig();
+      if (!result.config || !originalSpeedConfig) return;
+      try {
+        Object.assign(result.config, originalSpeedConfig);
+        speedStatus.textContent = "Исходная локальная скорость восстановлена.";
+        speedInput.value = String(originalSpeedConfig.playerSpeed);
+      } catch (error) {
+        speedStatus.textContent = "Не удалось восстановить исходные значения.";
+      }
+      updateSpeedAvailability();
+    });
+
     panel.querySelector("#gh-refresh").addEventListener("click", refresh);
     panel.querySelector("#gh-copy").addEventListener("click", async event => {
       const button = event.currentTarget;
