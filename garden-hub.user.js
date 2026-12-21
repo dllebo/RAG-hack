@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
-// @version      0.5.0
+// @version      0.6.0
 // @downloadURL  https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @updateURL    https://dllebo.github.io/RAG-hack/garden-hub.user.js
-// @description  Adds a compact launcher and in-frame client capability panel for Rob a Garden.
+// @description  Shows a single movable Garden Hub panel only inside the actual Rob a Garden game document.
 // @author       Garden Hub
 // @match        https://crazygames.com/game/rob-a-garden*
 // @match        https://www.crazygames.com/game/rob-a-garden*
@@ -19,8 +19,10 @@
 (() => {
   "use strict";
 
-  if (window.__GARDEN_HUB_030__) return;
-  window.__GARDEN_HUB_030__ = true;
+  if (window.__GARDEN_HUB_050__) return;
+  const previousRoot = document.getElementById("garden-hub-root-050");
+  if (previousRoot) previousRoot.remove();
+  window.__GARDEN_HUB_050__ = true;
 
   const hostName = location.hostname;
   const isCrazyGamesHost =
@@ -30,6 +32,9 @@
   const isLandingPage =
     (hostName === "crazygames.com" || hostName === "www.crazygames.com") &&
     /^\/game\/rob-a-garden\/?$/.test(location.pathname);
+
+  const isActualGameDocument = hostName === "rob-a-garden.game-files.crazygames.com";
+  if (!isActualGameDocument) return;
 
   const waitForBody = callback => {
     if (document.body) return callback();
@@ -43,7 +48,7 @@
 
   const makeHost = () => {
     const host = document.createElement("div");
-    host.id = "garden-hub-root-030";
+    host.id = "garden-hub-root-050";
     host.style.cssText =
       "position:fixed;inset:0;z-index:2147483647;pointer-events:none;";
     document.documentElement.appendChild(host);
@@ -161,7 +166,7 @@
         } catch { return "(unreadable script URL)"; }
       });
     return {
-      toolVersion: "0.5.0",
+      toolVersion: "0.6.0",
       pageTitle: document.title || "(empty)",
       origin: location.origin,
       path: location.pathname,
@@ -200,65 +205,9 @@
   };
 
   waitForBody(() => {
-    if (document.getElementById("garden-hub-root-030")) return;
+    if (document.getElementById("garden-hub-root-050")) return;
     const { shadow } = makeHost();
 
-    if (isLandingPage) {
-      const openButton = document.createElement("button");
-      openButton.className = "launch-toggle";
-      openButton.textContent = "G HUB";
-      openButton.setAttribute("aria-expanded", "false");
-
-      const launcher = document.createElement("section");
-      launcher.className = "launcher";
-      launcher.hidden = true;
-      launcher.innerHTML = `
-        <div class="eyebrow">GARDEN HUB · CONNECTOR</div>
-        <h3>Игра запущена на CrazyGames</h3>
-        <p class="sub">Сайт Hub не может напрямую управлять чужим игровым iframe. Скрипт должен отдельно запуститься внутри игрового документа. Для него добавлено точное правило адреса игрового кадра.</p>
-        <div class="status"><strong id="gh-launch-status">Проверка игрового кадра…</strong><span id="gh-launch-detail">Ожидание.</span></div>
-        <div class="actions">
-          <button id="gh-check-frame">Проверить кадр</button>
-          <button class="muted" id="gh-hide-launcher">Скрыть</button>
-        </div>
-      `;
-      shadow.append(openButton, launcher);
-      const status = launcher.querySelector("#gh-launch-status");
-      const detail = launcher.querySelector("#gh-launch-detail");
-      const update = () => {
-        const frames = Array.from(document.querySelectorAll("iframe"));
-        const frame = frames.find(item => {
-          try {
-            const url = new URL(item.src || item.getAttribute("src") || "", location.href);
-            return url.hostname === "games.crazygames.com" || url.hostname.endsWith(".game-files.crazygames.com");
-          } catch { return false; }
-        });
-        if (frame) {
-          let host = "игровой кадр найден";
-          try { host = new URL(frame.src, location.href).hostname; } catch {}
-          status.textContent = "Загрузочный кадр найден: " + host;
-          detail.textContent = "Проверь, что Violentmonkey имеет разрешение запускаться во вложенных фреймах и доступ к rob-a-garden.game-files.crazygames.com.";
-        } else {
-          status.textContent = "Игровой кадр пока не найден";
-          detail.textContent = "Нажми Play Now и дождись полной загрузки игры.";
-        }
-      };
-      openButton.addEventListener("click", () => {
-        launcher.hidden = !launcher.hidden;
-        openButton.setAttribute("aria-expanded", String(!launcher.hidden));
-        update();
-      });
-      launcher.querySelector("#gh-hide-launcher").addEventListener("click", () => {
-        launcher.hidden = true;
-        openButton.setAttribute("aria-expanded", "false");
-      });
-      launcher.querySelector("#gh-check-frame").addEventListener("click", update);
-      update();
-      new MutationObserver(update).observe(document.documentElement, {
-        childList: true, subtree: true, attributes: true
-      });
-      return;
-    }
 
     const toggle = document.createElement("button");
     toggle.className = "toggle";
@@ -270,7 +219,7 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="head" id="gh-drag">
-        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>CLIENT PROBE · 0.5.0</small></span></div>
+        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>CLIENT PROBE · 0.6.0</small></span></div>
         <button id="gh-close" aria-label="Закрыть панель">×</button>
       </header>
       <div class="body">
