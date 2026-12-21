@@ -2,6 +2,8 @@
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
 // @version      0.4.0
+// @downloadURL  https://dllebo.github.io/RAG-hack/garden-hub.user.js
+// @updateURL    https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @description  Adds a movable client-capability probe to the official Rob a Garden game page.
 // @author       Garden Hub
 // @match        https://crazygames.com/game/rob-a-garden*
