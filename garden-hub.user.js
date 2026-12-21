@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
-// @version      0.6.1
+// @version      0.7.0
 // @downloadURL  https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @updateURL    https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @description  Shows a single movable Garden Hub panel only inside the actual Rob a Garden game document.
@@ -26,14 +26,14 @@
   // copy injects after this one. On the real game document keep only this build.
   const cleanupLegacyOverlays = () => {
     const ids = isActualGameDocument
-      ? ["garden-hub-root-030", "garden-hub-root-050"]
-      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060"];
+      ? ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060"]
+      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-070"];
     for (const id of ids) document.getElementById(id)?.remove();
   };
   cleanupLegacyOverlays();
 
-  if (window.__GARDEN_HUB_060__) return;
-  window.__GARDEN_HUB_060__ = true;
+  if (window.__GARDEN_HUB_070__) return;
+  window.__GARDEN_HUB_070__ = true;
 
   const cleanupObserver = new MutationObserver(cleanupLegacyOverlays);
   cleanupObserver.observe(document.documentElement, { childList: true, subtree: true });
@@ -61,7 +61,7 @@
 
   const makeHost = () => {
     const host = document.createElement("div");
-    host.id = "garden-hub-root-060";
+    host.id = "garden-hub-root-070";
     host.style.cssText =
       "position:fixed;inset:0;z-index:2147483647;pointer-events:none;";
     document.documentElement.appendChild(host);
@@ -179,7 +179,7 @@
         } catch { return "(unreadable script URL)"; }
       });
     return {
-      toolVersion: "0.6.1",
+      toolVersion: "0.7.0",
       pageTitle: document.title || "(empty)",
       origin: location.origin,
       path: location.pathname,
@@ -217,8 +217,210 @@
     if (!ok) throw new Error("Clipboard is not available in this browser.");
   };
 
+
+  const analyzeGameClientCode = async () => {
+    const maxBundleChars = 18 * 1024 * 1024;
+    const maxMapChars = 18 * 1024 * 1024;
+    const sameOriginScriptUrls = [
+      ...Array.from(document.scripts).map(script => script.src).filter(Boolean),
+      ...performance.getEntriesByType("resource").map(entry => entry.name).filter(Boolean)
+    ];
+    const uniqueUrls = Array.from(new Set(sameOriginScriptUrls));
+    const candidates = uniqueUrls.map(value => {
+      try { return new URL(value, location.href); } catch { return null; }
+    }).filter(url =>
+      url &&
+      url.protocol === "https:" &&
+      url.origin === location.origin &&
+      /\.m?js$/i.test(url.pathname) &&
+      /\/rob-a-garden\/\d+\//i.test(url.pathname) &&
+      !/crazygames-sdk/i.test(url.pathname)
+    ).sort((a, b) => {
+      const aScore = /index-[^/]+\.js$/i.test(a.pathname) ? 0 : 1;
+      const bScore = /index-[^/]+\.js$/i.test(b.pathname) ? 0 : 1;
+      return aScore - bScore;
+    });
+
+    const report = {
+      analyzerVersion: "0.7.0",
+      mode: "read-only static analysis of same-origin public game scripts",
+      document: {
+        origin: location.origin,
+        path: location.pathname,
+        frameContext: window === window.top ? "top-level" : "embedded-frame"
+      },
+      limits: {
+        maxBundleBytes: maxBundleChars,
+        maxSourceMapBytes: maxMapChars,
+        noCookies: true,
+        noStorageReads: true,
+        noNetworkPayloadInspection: true,
+        noCodeExecution: true,
+        noGameStateChanges: true
+      },
+      candidateScripts: candidates.map(url => url.origin + url.pathname),
+      results: [],
+      errors: []
+    };
+
+    const groups = [
+      { name: "player_character", pattern: /player|character|avatar|controller|humanoid/i },
+      { name: "movement", pattern: /movement|moveSpeed|walkSpeed|runSpeed|velocity|acceleration|jump|sprint|dash/i },
+      { name: "position_transform", pattern: /position|transform|rotation|quaternion|vector3|rigidbody/i },
+      { name: "world_entities", pattern: /world|scene|entity|object3d|mesh|camera|renderer|terrain|zone/i },
+      { name: "plants_seeds", pattern: /plant|seed|garden|crop|grow|harvest|water|fertiliz/i },
+      { name: "inventory_items", pattern: /inventory|backpack|bag|slot|item|hotbar|collect/i },
+      { name: "pets", pattern: /pet|animal|companion|follower/i },
+      { name: "economy_shop", pattern: /coin|cash|money|currency|wallet|shop|price|purchase|sell|steal|rob/i },
+      { name: "multiplayer_api_names", pattern: /socket|websocket|rpc|remote|network|message|emit|send|request|response/i }
+    ];
+
+    const countGroupMatches = source => groups.map(group => {
+      const flags = group.pattern.flags.includes("g") ? group.pattern.flags : group.pattern.flags + "g";
+      const regex = new RegExp(group.pattern.source, flags);
+      let count = 0;
+      while (regex.exec(source)) count++;
+      return { category: group.name, matches: count };
+    });
+
+    const relevantName = name => groups.some(group => group.pattern.test(name));
+    const collectNames = sources => {
+      const names = new Set();
+      const declaration = /(?:class|function)\s+([A-Za-z_$][\w$]*)|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\b|(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>)/g;
+      const identifier = /\b[A-Za-z_$][\w$]{2,}\b/g;
+      for (const source of sources) {
+        let match;
+        while ((match = declaration.exec(source)) !== null) {
+          const name = match[1] || match[2];
+          if (name && relevantName(name)) names.add(name);
+          if (names.size >= 300) break;
+        }
+        while ((match = identifier.exec(source)) !== null) {
+          if (relevantName(match[0])) names.add(match[0]);
+          if (names.size >= 300) break;
+        }
+        if (names.size >= 300) break;
+      }
+      return Array.from(names).sort().slice(0, 300);
+    };
+
+    for (const candidate of candidates.slice(0, 3)) {
+      const url = candidate.origin + candidate.pathname;
+      const result = {
+        url,
+        fetched: false,
+        bytes: 0,
+        lineCount: 0,
+        likelyMinified: false,
+        sourceMap: { referenceFound: false, loaded: false, sourceCount: 0, relevantSourceFiles: [] },
+        keywordCounts: [],
+        relevantIdentifiers: []
+      };
+      try {
+        const response = await fetch(url, {
+          method: "GET",
+          mode: "same-origin",
+          credentials: "omit",
+          cache: "force-cache",
+          redirect: "error"
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const declaredLength = Number(response.headers.get("content-length") || 0);
+        if (declaredLength > maxBundleChars) throw new Error("Bundle exceeds the analysis size limit.");
+        const source = await response.text();
+        if (source.length > maxBundleChars) throw new Error("Bundle exceeds the analysis size limit.");
+        result.fetched = true;
+        result.bytes = source.length;
+        result.lineCount = source.split(/\r\n|\r|\n/).length;
+        result.likelyMinified = result.lineCount < 30 && source.length > 50000;
+
+        let analysisSources = [source];
+        const mapMatch =
+          source.match(/\/\/[#@]\s*sourceMappingURL=([^\s]+)/) ||
+          source.match(/\/\*[#@]\s*sourceMappingURL=([^*]+)\*\//);
+        if (mapMatch && mapMatch[1]) {
+          result.sourceMap.referenceFound = true;
+          const mapReference = mapMatch[1].trim().replace(/^['"]|['"]$/g, "");
+          try {
+            const mapUrl = new URL(mapReference, url);
+            if (mapUrl.protocol === "https:" && mapUrl.origin === location.origin && /\.map$/i.test(mapUrl.pathname)) {
+              result.sourceMap.url = mapUrl.origin + mapUrl.pathname;
+              const mapResponse = await fetch(result.sourceMap.url, {
+                method: "GET",
+                mode: "same-origin",
+                credentials: "omit",
+                cache: "force-cache",
+                redirect: "error"
+              });
+              if (mapResponse.ok) {
+                const mapLength = Number(mapResponse.headers.get("content-length") || 0);
+                if (mapLength > maxMapChars) throw new Error("Source map exceeds the analysis size limit.");
+                const mapText = await mapResponse.text();
+                if (mapText.length > maxMapChars) throw new Error("Source map exceeds the analysis size limit.");
+                const map = JSON.parse(mapText);
+                if (Array.isArray(map.sources)) {
+                  result.sourceMap.loaded = true;
+                  result.sourceMap.sourceCount = map.sources.length;
+                  const contents = Array.isArray(map.sourcesContent) ? map.sourcesContent : [];
+                  const ranked = map.sources.map((name, index) => {
+                    const content = typeof contents[index] === "string" ? contents[index] : "";
+                    const counts = countGroupMatches(content);
+                    const score = counts.reduce((sum, item) => sum + item.matches, 0);
+                    return {
+                      file: String(name).slice(0, 220),
+                      bytes: content.length,
+                      score,
+                      categories: counts.filter(item => item.matches > 0)
+                    };
+                  }).filter(item => item.score > 0)
+                    .sort((a, b) => b.score - a.score)
+                    .slice(0, 35);
+                  result.sourceMap.relevantSourceFiles = ranked;
+                  const mappedSources = contents.filter(item => typeof item === "string" && item.length > 0);
+                  if (mappedSources.length) analysisSources = mappedSources;
+                  if (Array.isArray(map.names)) {
+                    const mappedNames = map.names.filter(name => typeof name === "string" && relevantName(name));
+                    result.sourceMap.relevantMappedNames = Array.from(new Set(mappedNames)).slice(0, 300);
+                  }
+                }
+              } else {
+                result.sourceMap.error = "Source map request returned HTTP " + mapResponse.status;
+              }
+            } else {
+              result.sourceMap.error = "Source map reference is not a same-origin .map file; not fetched.";
+            }
+          } catch (error) {
+            result.sourceMap.error = String(error && error.message ? error.message : error).slice(0, 240);
+          }
+        }
+
+        const combined = analysisSources.join("\n");
+        result.analysisBasis = result.sourceMap.loaded && analysisSources.length > 1
+          ? "source map original sources"
+          : "minified/public bundle text";
+        result.keywordCounts = countGroupMatches(combined);
+        result.relevantIdentifiers = collectNames(analysisSources);
+        result.analysisCharacters = combined.length;
+        report.results.push(result);
+      } catch (error) {
+        result.error = String(error && error.message ? error.message : error).slice(0, 300);
+        report.results.push(result);
+      }
+    }
+
+    if (!candidates.length) {
+      report.errors.push("No same-origin Rob a Garden JavaScript bundle was found in the current document.");
+    }
+    if (!report.results.some(item => item.fetched)) {
+      report.errors.push("The browser did not allow the analyzer to read the public game bundle. No game state was inspected.");
+    }
+    report.note = "The analyzer reads public JavaScript asset text only. It does not evaluate code, inspect cookies/storage, read runtime account values, capture network messages, or send commands to the game.";
+    return report;
+  };
+
+
   waitForBody(() => {
-    if (document.getElementById("garden-hub-root-060")) return;
+    if (document.getElementById("garden-hub-root-070")) return;
     const { shadow } = makeHost();
 
 
@@ -232,18 +434,20 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="head" id="gh-drag">
-        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>CLIENT PROBE · 0.6.1</small></span></div>
+        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>READ-ONLY CODE ANALYZER · 0.7.0</small></span></div>
         <button id="gh-close" aria-label="Закрыть панель">×</button>
       </header>
       <div class="body">
         <div class="eyebrow">CLIENT DIAGNOSTICS</div>
         <h3>Garden Hub в игровом кадре</h3>
-        <div class="status"><strong id="gh-status-title">Проверка игрового контекста…</strong><span id="gh-status-text">Проверяются canvas, загруженные скрипты и имена открытых игровых интерфейсов.</span></div>
-        <p>Если canvas пока не найден, это может быть служебный документ загрузчика, а не сам игровой рендер. Не открывай iframe вручную: оставь игру на исходной странице CrazyGames. Панель отображается поверх игрового кадра. Она не подменяет серверные команды и не меняет значения аккаунта.</p>
+        <div class="status"><strong id="gh-status-title">Проверка игрового контекста…</strong><span id="gh-status-text">Можно просканировать загруженный игровой JavaScript без выполнения или изменения его кода.</span></div>
+        <p>Если canvas пока не найден, это может быть служебный документ загрузчика, а не сам игровой рендер. Не открывай iframe вручную: оставь игру на исходной странице CrazyGames. Анализатор читает только публичный JS-бандл с того же игрового домена. Он не меняет игровой процесс и не читает данные аккаунта.</p>
         <div class="actions">
-          <button id="gh-copy">Скопировать диагностику</button>
+          <button id="gh-analyze">Анализировать JS игры</button>
+          <button class="muted" id="gh-copy-analysis" disabled>Скопировать анализ</button>
+          <button class="muted" id="gh-copy">Скопировать диагностику</button>
           <button class="muted" id="gh-refresh">Обновить</button>
-          <button class="muted" id="gh-home">Открыть сайт Hub</button>
+          <button class="muted" id="gh-home">Сайт Hub</button>
         </div>
       </div>
       <div class="foot">Работает на официальном домене CrazyGames · test connector</div>
@@ -267,6 +471,57 @@
         ? data.canvasCount + " canvas · " + data.frameContext + " · " + location.host
         : "Открой игру и нажми «Скопировать диагностику» после загрузки.";
     }
+    let lastCodeAnalysis = "";
+    panel.querySelector("#gh-analyze").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      const copyButton = panel.querySelector("#gh-copy-analysis");
+      const title = panel.querySelector("#gh-status-title");
+      const detail = panel.querySelector("#gh-status-text");
+      const original = button.textContent;
+      button.disabled = true;
+      button.textContent = "Анализирую…";
+      title.textContent = "Читаю публичный JS игры";
+      detail.textContent = "Только статический анализ того же домена; игровые данные не читаются.";
+      try {
+        const report = await analyzeGameClientCode();
+        lastCodeAnalysis = JSON.stringify(report, null, 2);
+        copyButton.disabled = !report.results.some(item => item.fetched);
+        const first = report.results.find(item => item.fetched);
+        if (first) {
+          const mapped = first.sourceMap && first.sourceMap.loaded
+            ? " · source map: " + first.sourceMap.sourceCount + " файлов"
+            : " · source map не найден";
+          title.textContent = "Анализ кода завершён";
+          detail.textContent = first.bytes + " символов JS" + mapped +
+            " · найдено имён: " + first.relevantIdentifiers.length;
+        } else {
+          title.textContent = "Не удалось прочитать JS";
+          detail.textContent = report.errors.join(" ");
+        }
+      } catch (error) {
+        lastCodeAnalysis = JSON.stringify({
+          analyzerVersion: "0.7.0",
+          error: String(error && error.message ? error.message : error)
+        }, null, 2);
+        title.textContent = "Ошибка анализатора";
+        detail.textContent = String(error && error.message ? error.message : error).slice(0, 180);
+      } finally {
+        button.disabled = false;
+        button.textContent = original;
+      }
+    });
+    panel.querySelector("#gh-copy-analysis").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      if (!lastCodeAnalysis) return;
+      const original = button.textContent;
+      try {
+        await copyText(lastCodeAnalysis);
+        button.textContent = "Анализ скопирован";
+      } catch {
+        button.textContent = "Не удалось скопировать";
+      }
+      setTimeout(() => { button.textContent = original; }, 1600);
+    });
     panel.querySelector("#gh-refresh").addEventListener("click", refresh);
     panel.querySelector("#gh-copy").addEventListener("click", async event => {
       const button = event.currentTarget;
