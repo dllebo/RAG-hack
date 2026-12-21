@@ -106,6 +106,12 @@
       .actions { display:flex;gap:7px;flex-wrap:wrap;margin-top:11px; }
       .muted { border-color:#493958;background:#17111f;color:#c6b6d2; }
       .foot { padding:9px 13px;border-top:1px solid #30213b;color:#8f809b;font-size:9px; }
+      .launch-toggle {
+        pointer-events:auto; position:fixed; left:14px; bottom:14px;
+        min-width:62px; height:46px; padding:0 12px; border-radius:12px;
+        border:1px solid #9255bd; background:linear-gradient(145deg,#2b163c,#110b1a);
+        box-shadow:0 8px 26px #0009; color:#fff; font-weight:800; letter-spacing:1px;
+      }
       .launcher {
         pointer-events:auto; position:fixed; left:14px; bottom:14px;
         width:min(340px,calc(100vw - 28px)); padding:14px;
