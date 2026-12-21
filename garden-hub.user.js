@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
-// @version      0.9.0
+// @version      1.0.0
 // @downloadURL  https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @updateURL    https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @description  Shows a single movable Garden Hub panel only inside the actual Rob a Garden game document.
@@ -26,14 +26,14 @@
   // copy injects after this one. On the real game document keep only this build.
   const cleanupLegacyOverlays = () => {
     const ids = isActualGameDocument
-      ? ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060", "garden-hub-root-070", "garden-hub-root-080"]
-      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-090"];
+      ? ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-060", "garden-hub-root-070", "garden-hub-root-080", "garden-hub-root-090"]
+      : ["garden-hub-root-030", "garden-hub-root-050", "garden-hub-root-100"];
     for (const id of ids) document.getElementById(id)?.remove();
   };
   cleanupLegacyOverlays();
 
-  if (window.__GARDEN_HUB_090__) return;
-  window.__GARDEN_HUB_090__ = true;
+  if (window.__GARDEN_HUB_100__) return;
+  window.__GARDEN_HUB_100__ = true;
 
   const cleanupObserver = new MutationObserver(cleanupLegacyOverlays);
   cleanupObserver.observe(document.documentElement, { childList: true, subtree: true });
@@ -61,7 +61,7 @@
 
   const makeHost = () => {
     const host = document.createElement("div");
-    host.id = "garden-hub-root-090";
+    host.id = "garden-hub-root-100";
     host.style.cssText =
       "position:fixed;inset:0;z-index:2147483647;pointer-events:none;";
     document.documentElement.appendChild(host);
@@ -192,7 +192,7 @@
         } catch { return "(unreadable script URL)"; }
       });
     return {
-      toolVersion: "0.9.0",
+      toolVersion: "1.0.0",
       pageTitle: document.title || "(empty)",
       origin: location.origin,
       path: location.pathname,
@@ -255,12 +255,28 @@
     });
 
     const report = {
-      analyzerVersion: "0.9.0",
+      analyzerVersion: "1.0.0",
       mode: "read-only static analysis of same-origin public game scripts",
       document: {
         origin: location.origin,
         path: location.pathname,
-        frameContext: window === window.top ? "top-level" : "embedded-frame"
+        frameContext: window === window.top ? "top-level" : "embedded-frame",
+        scriptTags: Array.from(document.scripts).map(script => {
+          let path = "";
+          try {
+            const url = new URL(script.src, location.href);
+            path = url.origin + url.pathname;
+          } catch {}
+          return {
+            path: path || "(inline)",
+            type: script.type || "classic",
+            async: !!script.async,
+            defer: !!script.defer,
+            noModule: !!script.noModule,
+            integrityPresent: !!script.integrity,
+            crossOrigin: script.crossOrigin || "unspecified"
+          };
+        })
       },
       limits: {
         maxBundleBytes: maxBundleChars,
@@ -344,6 +360,32 @@
         if (source.length > maxBundleChars) throw new Error("Bundle exceeds the analysis size limit.");
         result.fetched = true;
         result.bytes = source.length;
+        const staticImports = [];
+        const importRegex = /\\bimport\\s+(?:[^;]*?\\s+from\\s*)?["']([^"']+)["']|\\bimport\\s*["']([^"']+)["']/g;
+        let importMatch;
+        while ((importMatch = importRegex.exec(source)) !== null) {
+          staticImports.push(importMatch[1] || importMatch[2]);
+          if (staticImports.length >= 80) break;
+        }
+        const dynamicImports = [];
+        const dynamicImportRegex = /\\bimport\\s*\\(\\s*["']([^"']+)["']\\s*\\)/g;
+        while ((importMatch = dynamicImportRegex.exec(source)) !== null) {
+          dynamicImports.push(importMatch[1]);
+          if (dynamicImports.length >= 80) break;
+        }
+        const configIndex = source.search(/\\bvar\\s+H\\s*=\\s*\\{/);
+        result.moduleStructure = {
+          scriptTag: report.document.scriptTags.find(item => item.path === url) || null,
+          hasStaticImports: staticImports.length > 0,
+          staticImportSpecifiers: staticImports,
+          dynamicImportSpecifiers: dynamicImports,
+          hasImportMeta: source.includes("import.meta"),
+          hasExportSyntax: /\\bexport\\s+(?:\\{|\\*|default|const|let|var|function|class)/.test(source),
+          configDeclarationFound: configIndex >= 0,
+          configExcerpt: configIndex >= 0
+            ? source.slice(configIndex, Math.min(source.length, configIndex + 460)).replace(/\\s+/g, " ")
+            : null
+        };
         result.lineCount = source.split(/\r\n|\r|\n/).length;
         result.likelyMinified = result.lineCount < 30 && source.length > 50000;
 
@@ -479,7 +521,7 @@
 
 
   waitForBody(() => {
-    if (document.getElementById("garden-hub-root-090")) return;
+    if (document.getElementById("garden-hub-root-100")) return;
     const { shadow } = makeHost();
 
 
@@ -493,7 +535,7 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="head" id="gh-drag">
-        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>READ-ONLY CODE ANALYZER · 0.9.0</small></span></div>
+        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>MODULE STRUCTURE ANALYZER · 1.0.0</small></span></div>
         <button id="gh-close" aria-label="Закрыть панель">×</button>
       </header>
       <div class="body">
@@ -571,7 +613,7 @@
         }
       } catch (error) {
         lastCodeAnalysis = JSON.stringify({
-          analyzerVersion: "0.9.0",
+          analyzerVersion: "1.0.0",
           error: String(error && error.message ? error.message : error)
         }, null, 2);
         title.textContent = "Ошибка анализатора";
@@ -604,7 +646,7 @@
       // invoke accessors, or evaluate/instrument downloaded game code.
       const descriptor = Object.getOwnPropertyDescriptor(window, "H");
       if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, "value")) {
-        return { config: null, reason: "H не опубликован как window.H; конфигурация может быть скрыта внутри JS-модуля." };
+        return { config: null, reason: "H не опубликован как window.H; настройки скрыты внутри модуля. Сначала проверим способ загрузки модуля." };
       }
       const config = descriptor.value;
       if (!config || typeof config !== "object") {
