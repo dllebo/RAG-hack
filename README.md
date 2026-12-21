@@ -1,34 +1,51 @@
 # Garden Hub
 
-A GitHub Pages companion interface for Rob a Garden.
+A GitHub Pages setup page and userscript connector for the official Rob a Garden game page.
 
-## Included
-- A best-effort iframe test for the public Rob a Garden page.
-- A fallback link to launch the game directly on CrazyGames.
-- A movable dark/purple panel with a fixed bottom-left open/close control.
-- Local-only seed counter, timer, notes, and visual settings.
-- A Playwright workflow that saves the public HTML source, rendered DOM, response headers, script URL references, and a report as a short-lived artifact.
+## How the integration works
 
-## Important embedding limitation
-CrazyGames documents Sitelock for its HTML5 games. A game may check that it is running on a CrazyGames hostname, and its response may apply Content-Security-Policy frame restrictions. The iframe is a compatibility test only. If blocked, use the direct CrazyGames link. The project does not bypass Sitelock/CSP, inspect game memory, fetch private multiplayer APIs, or change server-side gameplay.
+The game stays hosted on CrazyGames. Garden Hub does **not** copy or re-host the game's HTML/JavaScript files. The browser userscript runs on the official CrazyGames game page and, where available, opens the official game-frame URL as a top-level CrazyGames page. This avoids trying to embed the CrazyGames website inside GitHub Pages.
 
-## Publish with GitHub Pages
-1. Merge this pull request into main.
-2. Open Settings → Pages.
-3. Under Build and deployment choose Deploy from a branch.
-4. Select main and / (root), then Save.
-5. Open the Pages URL shown on that settings page.
+The approach is based on the publicly documented CrazyGames Sitelock model and the site's own game-frame URL. It does not disable Sitelock, rewrite security headers, or proxy game assets.
 
-## Inspect the public game page
-The workflow runs automatically for this pull request. After merge, you can also run it from Actions → Inspect Rob a Garden page → Run workflow. Download the artifact named rob-a-garden-html-inspection from the completed workflow.
+## Current connector status (0.3.0)
 
-The workflow records the public HTML and rendered DOM, HTTP status, embedding-related response headers, script references, iframe references, and browser diagnostics. JavaScript bundles are listed by URL but are not downloaded or reverse engineered.
+The userscript currently provides:
+- A launcher card on the Rob a Garden landing page.
+- A button that opens the official game iframe URL, after checking that it remains on an HTTPS CrazyGames hostname.
+- A draggable, bottom-left Garden Hub panel in matching CrazyGames game documents.
+- Safe, user-triggered diagnostics: document origin/path, whether the script is in the top page or a frame, canvas count and dimensions, iframe count, script-tag count, and whether common globals are exposed.
+- A copy-diagnostics button. It does not collect passwords, account tokens, cookies, or full URLs containing query strings.
+
+**Not implemented yet:** changing movement speed, inventory, seeds, currency, player state, multiplayer packets, or server data. The diagnostic connector is a first integration milestone, not a finished gameplay toolset.
+
+## Android installation
+
+1. Open this site in Firefox for Android.
+2. Install Violentmonkey from Mozilla Add-ons: https://addons.mozilla.org/ru/android/addon/violentmonkey/
+3. Return to this site and open `garden-hub.user.js`. Confirm the installation prompt in Violentmonkey.
+4. Open Rob a Garden on CrazyGames and press Play Now.
+5. The userscript launcher appears on the CrazyGames page. Press **Открыть игровой клиент**. The official game frame opens on a CrazyGames hostname; the HUB toggle should appear at the bottom-left if the userscript runs in that document.
+
+Chrome for Android does not support ordinary desktop Chrome extensions. Firefox for Android supports Violentmonkey and other userscript managers.
+
+## Testing and next step
+
+After launching the official client, open HUB → **Скопировать диагностику** and share the copied report. That report will tell us whether the userscript is running in the document that owns the game's canvas. Only after confirming the correct document can the next client-side inspection be scoped.
+
+Game-state experiments must stay within the developer-authorized, IP-restricted test server and the two test accounts. Do not use this connector to interfere with public sessions or other players. Server-authoritative values cannot be made persistent by changing only the browser display.
+
+## GitHub Pages deployment
+
+The workflow `.github/workflows/deploy-pages.yml` deploys the repository root to GitHub Pages after pushes to `main`, and can also be started manually from Actions.
 
 ## Project structure
+
 ```text
-index.html
-style.css
-script.js
-tools/inspect_crazygames.py
-.github/workflows/inspect-game-page.yml
+index.html             Garden Hub installation page
+style.css              Installation page styling
+garden-hub.user.js     Browser userscript connector
+script.js              Legacy local-only UI script (not loaded by the current page)
+tools/                 Inspection utilities
+.github/workflows/     Pages deployment and inspection workflows
 ```
