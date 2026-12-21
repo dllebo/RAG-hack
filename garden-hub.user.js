@@ -1,14 +1,16 @@
 // ==UserScript==
 // @name         Garden Hub — Rob a Garden
 // @namespace    https://dllebo.github.io/RAG-hack/
-// @version      0.4.0
+// @version      0.5.0
 // @downloadURL  https://dllebo.github.io/RAG-hack/garden-hub.user.js
 // @updateURL    https://dllebo.github.io/RAG-hack/garden-hub.user.js
-// @description  Adds a movable client-capability probe to the official Rob a Garden game page.
+// @description  Adds a compact launcher and in-frame client capability panel for Rob a Garden.
 // @author       Garden Hub
 // @match        https://crazygames.com/game/rob-a-garden*
 // @match        https://www.crazygames.com/game/rob-a-garden*
 // @match        https://games.crazygames.com/*
+// @match        https://rob-a-garden.game-files.crazygames.com/*
+// @inject-into   page
 // @match        https://*.game-files.crazygames.com/*
 // @run-at       document-idle
 // @grant        none
@@ -116,7 +118,8 @@
       @media (max-width:480px) {
         .toggle { left:10px;bottom:10px; }
         .panel { left:10px;bottom:66px;width:calc(100vw - 20px); }
-        .launcher { left:10px;bottom:10px;width:calc(100vw - 20px); }
+        .launch-toggle { left:10px;bottom:10px; }
+        .launcher { left:10px;bottom:66px;width:calc(100vw - 20px); }
       }
     `;
     shadow.appendChild(style);
@@ -152,7 +155,7 @@
         } catch { return "(unreadable script URL)"; }
       });
     return {
-      toolVersion: "0.4.0",
+      toolVersion: "0.5.0",
       pageTitle: document.title || "(empty)",
       origin: location.origin,
       path: location.pathname,
@@ -164,7 +167,13 @@
       scriptResources,
       interestingGlobalNames,
       threeGlobalExposed: typeof window.THREE !== "undefined",
-      crazyGamesSdkExposed: typeof window.CrazyGames !== "undefined"
+      crazyGamesSdkExposed: typeof window.CrazyGames !== "undefined",
+      crazyGamesSdkType: typeof window.CrazyGames?.SDK,
+      gameGlobalType: typeof window.game,
+      gameGlobalIsCanvas: typeof HTMLCanvasElement !== "undefined" && window.game instanceof HTMLCanvasElement,
+      playerGlobalType: typeof window.player,
+      sceneGlobalType: typeof window.scene,
+      rendererGlobalType: typeof window.renderer
     };
   };
 
@@ -189,33 +198,54 @@
     const { shadow } = makeHost();
 
     if (isLandingPage) {
+      const openButton = document.createElement("button");
+      openButton.className = "launch-toggle";
+      openButton.textContent = "G HUB";
+      openButton.setAttribute("aria-expanded", "false");
+
       const launcher = document.createElement("section");
       launcher.className = "launcher";
+      launcher.hidden = true;
       launcher.innerHTML = `
         <div class="eyebrow">GARDEN HUB · CONNECTOR</div>
-        <h3>Подключение к игровой сессии</h3>
-        <p class="sub">Не открывай внутренний URL game-files отдельно: он может потерять параметры запуска CrazyGames. Оставь игру на этой странице, нажми Play Now и дождись загрузки. HUB появится внутри игрового кадра, если браузерный менеджер скриптов запускает userscript во фреймах.</p>
-        <button id="gh-check-frame">Проверить игровой кадр</button>
-        <p class="sub" id="gh-launch-status">Ожидание запуска игры…</p>
+        <h3>Игра запущена на CrazyGames</h3>
+        <p class="sub">Сайт Hub не может напрямую управлять чужим игровым iframe. Скрипт должен отдельно запуститься внутри игрового документа. Для него добавлено точное правило адреса игрового кадра.</p>
+        <div class="status"><strong id="gh-launch-status">Проверка игрового кадра…</strong><span id="gh-launch-detail">Ожидание.</span></div>
+        <div class="actions">
+          <button id="gh-check-frame">Проверить кадр</button>
+          <button class="muted" id="gh-hide-launcher">Скрыть</button>
+        </div>
       `;
-      shadow.appendChild(launcher);
+      shadow.append(openButton, launcher);
       const status = launcher.querySelector("#gh-launch-status");
+      const detail = launcher.querySelector("#gh-launch-detail");
       const update = () => {
         const frames = Array.from(document.querySelectorAll("iframe"));
         const frame = frames.find(item => {
           try {
             const url = new URL(item.src || item.getAttribute("src") || "", location.href);
-            return /crazygames\.com$/i.test(url.hostname);
+            return url.hostname === "games.crazygames.com" || url.hostname.endsWith(".game-files.crazygames.com");
           } catch { return false; }
         });
         if (frame) {
           let host = "игровой кадр найден";
           try { host = new URL(frame.src, location.href).hostname; } catch {}
-          status.textContent = "Игровой кадр найден (" + host + "). Не открывай его отдельно — дождись, пока игра запустится здесь.";
+          status.textContent = "Загрузочный кадр найден: " + host;
+          detail.textContent = "Проверь, что Violentmonkey имеет разрешение запускаться во вложенных фреймах и доступ к rob-a-garden.game-files.crazygames.com.";
         } else {
-          status.textContent = "Нажми Play Now и дождись, пока CrazyGames создаст игровой кадр.";
+          status.textContent = "Игровой кадр пока не найден";
+          detail.textContent = "Нажми Play Now и дождись полной загрузки игры.";
         }
       };
+      openButton.addEventListener("click", () => {
+        launcher.hidden = !launcher.hidden;
+        openButton.setAttribute("aria-expanded", String(!launcher.hidden));
+        update();
+      });
+      launcher.querySelector("#gh-hide-launcher").addEventListener("click", () => {
+        launcher.hidden = true;
+        openButton.setAttribute("aria-expanded", "false");
+      });
       launcher.querySelector("#gh-check-frame").addEventListener("click", update);
       update();
       new MutationObserver(update).observe(document.documentElement, {
@@ -234,14 +264,14 @@
     panel.hidden = true;
     panel.innerHTML = `
       <header class="head" id="gh-drag">
-        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>CLIENT PROBE · 0.4.0</small></span></div>
+        <div class="brand"><span class="logo">G</span><span>GARDEN HUB<small>CLIENT PROBE · 0.5.0</small></span></div>
         <button id="gh-close" aria-label="Закрыть панель">×</button>
       </header>
       <div class="body">
         <div class="eyebrow">CLIENT DIAGNOSTICS</div>
-        <h3>Garden Hub подключён к документу</h3>
+        <h3>Garden Hub в игровом кадре</h3>
         <div class="status"><strong id="gh-status-title">Проверка игрового контекста…</strong><span id="gh-status-text">Проверяются canvas, загруженные скрипты и имена открытых игровых интерфейсов.</span></div>
-        <p>Если canvas пока не найден, это может быть служебный документ загрузчика, а не сам игровой рендер. Не открывай iframe вручную: оставь игру на исходной странице CrazyGames. Эта сборка пока только диагностирует документ и не меняет игровые значения.</p>
+        <p>Если canvas пока не найден, это может быть служебный документ загрузчика, а не сам игровой рендер. Не открывай iframe вручную: оставь игру на исходной странице CrazyGames. Панель отображается поверх игрового кадра. Она не подменяет серверные команды и не меняет значения аккаунта.</p>
         <div class="actions">
           <button id="gh-copy">Скопировать диагностику</button>
           <button class="muted" id="gh-refresh">Обновить</button>
@@ -264,7 +294,7 @@
       const data = collectDiagnostics();
       const found = data.canvasCount > 0;
       panel.querySelector("#gh-status-title").textContent =
-        found ? "Canvas найден — подключение активно" : "Панель подключена; игровой рендер не найден";
+        found ? "Игровой canvas найден" : "Игровой canvas пока не найден";
       panel.querySelector("#gh-status-text").textContent = found
         ? data.canvasCount + " canvas · " + data.frameContext + " · " + location.host
         : "Открой игру и нажми «Скопировать диагностику» после загрузки.";
