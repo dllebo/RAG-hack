@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#09070f">
+<title>Garden Hub — Rob a Garden</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="./"><b>G</b><span>GARDEN<span class="purple"> HUB</span><small>COMMUNITY COMPANION</small></span></a><span class="online"><i></i> HUB ONLINE · V2.1</span></header>
+<main>
+<section class="heading"><div><p class="eyebrow">GAME SESSION</p><h1>Rob a Garden<span class="purple">.</span></h1><p class="sub">CrazyGames embed test · Garden Hub companion</p></div><a class="external" href="https://www.crazygames.com/game/rob-a-garden" target="_blank" rel="noopener noreferrer">Открыть на CrazyGames ↗</a></section>
+<section class="game-shell"><div class="gamebar"><span>● ● ●</span> CRAZYGAMES / ROB-A-GARDEN <b>IFRAME TEST</b></div><div class="game-area">
+<iframe id="gameFrame" title="Rob a Garden on CrazyGames" src="https://www.crazygames.com/game/rob-a-garden" allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<div class="frame-overlay show" id="frameOverlay"><b class="mark">G</b><h2>Встраивание заблокировано CrazyGames</h2><p>Проверка GitHub Actions получила HTTP 200, но страница отвечает заголовком X-Frame-Options: SAMEORIGIN. Браузер не разрешит открыть эту страницу внутри Garden Hub с другого домена.</p><a href="https://www.crazygames.com/game/rob-a-garden" target="_blank" rel="noopener noreferrer">Запустить игру на CrazyGames ↗</a><button type="button" id="hideFrameNotice">Скрыть сообщение</button></div>
+</div></section>
+<section class="info"><article><b>DRAGGABLE MENU</b><small>Перетаскивай панель за верхнюю полосу.</small></article><article><b>LOCAL TRACKER</b><small>Счётчик, заметки и таймер сохраняются локально.</small></article><article><b>EMBED LIMIT</b><small>Никакого обхода защиты или изменения игровых данных.</small></article></section>
+<footer>GARDEN HUB · INDEPENDENT COMMUNITY PROJECT · V2.1</footer>
+</main>
+<button class="hub-toggle" id="hubToggle" aria-label="Открыть меню" aria-expanded="false"><b>G</b><span>HUB</span></button>
+<aside class="panel" id="panel" hidden>
+<header class="panel-head" id="dragHandle"><div class="panel-brand"><b>G</b><span><strong>GARDEN HUB</strong><small>CONTROL CENTER · 2.1</small></span></div><div class="panel-actions"><i></i><button id="closePanel" aria-label="Закрыть">×</button></div></header>
+<nav class="tabs"><button class="tab active" data-tab="home">HOME</button><button class="tab" data-tab="tools">TOOLS</button><button class="tab" data-tab="settings">SETTINGS</button></nav>
+<section class="view active" id="view-home"><p class="eyebrow">SESSION OVERVIEW</p><h2>Welcome back<span class="purple">.</span></h2><div class="metrics"><div><small>SESSION TIME</small><strong id="timer">00:00</strong></div><div><small>SEEDS TRACKED</small><strong id="seedMetric">0</strong></div></div><div class="actions"><button id="quickAdd">+1 SEED</button><button class="secondary" id="resetTimer">RESET TIMER</button></div><div class="hint"><b>Companion mode</b><p>Это личные инструменты. Панель не считывает и не изменяет игровые данные.</p></div></section>
+<section class="view" id="view-tools"><p class="eyebrow">PERSONAL UTILITIES</p><div class="tool-row"><div><b>Seed counter</b><small>Ручной учёт семян</small></div><div class="stepper"><button id="seedDown">−</button><strong id="seedCount">0</strong><button id="seedUp">+</button></div></div><div class="tool-row"><div><b>Session timer</b><small>Таймер вкладки</small></div><button class="mini" id="pauseTimer">PAUSE</button></div><div class="tool-row notes"><b>Quick note</b><textarea id="notes" rows="3" placeholder="Твоя заметка..."></textarea><button class="mini" id="clearNotes">CLEAR</button></div></section>
+<section class="view" id="view-settings"><p class="eyebrow">INTERFACE SETTINGS</p><div class="setting"><div><b>Compact panel</b><small>Уменьшить отступы</small></div><label class="switch"><input id="compact" type="checkbox"><span></span></label></div><div class="setting"><div><b>Reduce animations</b><small>Отключить переходы</small></div><label class="switch"><input id="motion" type="checkbox"><span></span></label></div><div class="setting"><div><b>Panel opacity</b><small>Прозрачность фона</small></div><input id="opacity" type="range" min="82" max="100" value="96"></div><div class="hint"><b>Move panel</b><p>Зажми верхнюю полосу меню и перетащи его. Позиция сохранится.</p></div><button class="reset" id="resetAll">RESET LOCAL DATA & POSITION</button></section>
+<footer><span>GARDEN HUB</span><span>LOCAL UI ONLY</span></footer>
+</aside>
+<script src="script.js"></script>
+</body></html>
