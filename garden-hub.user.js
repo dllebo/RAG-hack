@@ -485,7 +485,7 @@
       try {
         const report = await analyzeGameClientCode();
         lastCodeAnalysis = JSON.stringify(report, null, 2);
-        copyButton.disabled = !report.results.some(item => item.fetched);
+        copyButton.disabled = false;
         const first = report.results.find(item => item.fetched);
         if (first) {
           const mapped = first.sourceMap && first.sourceMap.loaded
